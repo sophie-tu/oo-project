@@ -1,5 +1,7 @@
 plugins {
     id 'java'
+    id 'application'
+    id 'jacoco'
 }
 
 group = 'pokemonbattle'
@@ -29,4 +31,15 @@ test {
 
 tasks.withType(Javadoc).configureEach {
     options.quiet()
+}
+
+application {
+    mainClass = 'pokemonbattle.Main'
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        html.required = true
+    }
 }
