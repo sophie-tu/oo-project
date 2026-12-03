@@ -21,6 +21,18 @@ All game data (type chart, Pokemon stats, moves) is loaded from CSV files in
 ```
 ./gradlew test
 ```
+## How to Run
+Requires Java 25. From the project folder:
+```
+./gradlew run
+```
+
+## Test Coverage
+Method coverage of the core model code is 97% (100 of 103 methods). UI code
+(`pokemonbattle.ui`) and `Main` are excluded from the report, since UI coverage isn't graded.
+Generated with `./gradlew test jacocoTestReport`:
+
+![Coverage report](docs/coverage.png)
 
 ## Architecture
 
@@ -31,6 +43,8 @@ All game data (type chart, Pokemon stats, moves) is loaded from CSV files in
 | `pokemonbattle.move` | Moves and the move factory (`Move`, `MoveFactory`) |
 | `pokemonbattle.pokemon` | Pokemon, its Builder, and the Pokemon factory (`Pokemon`, `PokemonFactory`) |
 | `pokemonbattle.battle` | Battle, move selection strategies, battle listeners |
+| `pokemonbattle.battle.game` | `GameSetup` (what the UI uses to create Pokémon, moves and the computer's strategy) and `Difficulty` |
+| `pokemonbattle.ui` | `GameWindow`, `BattleWindow`, `UiStyle` (Swing UI) |
 
 ## Design patterns
 
@@ -75,13 +89,13 @@ Builder handles *how* to assemble a complex object step by step.
 
 ### 3. Strategy: `MoveSelectionStrategy`
 **Problem:** :the computer needs a way to pick its move each turn, and Battle shouldn’t be tied to one way of choosing.\
-**How we use it**: MoveStrategy is an interface with one method, selectMove(attacker, defender). It has two implementations: RandomMoveSelection picks a random move from the attacker’s list, and BestMatchupMoveSelection picks the move that deals the most damage to the defender. Battle only knows the interface, and a strategy is passed in through its constructor.\
+**How we use it**: MoveStrategy is an interface with one method, selectMove(attacker, defender). It has two implementations: RandomMoveSelection picks a random move from the attacker’s list, and BestMatchupSelection picks the move that deals the most damage to the defender. Battle only knows the interface, and a strategy is passed in through its constructor.\
 **Why it fits**: adding a new way to choose (for example a human prompt) means adding a class, not editing Battle.\
 Damage rule: damage is basePower × effectiveness, rounded to the nearest whole number (Move.damageAgainst). Both the battle and the best-matchup strategy use the same method.
 
 ### 4. Observer: `BattleListener` 
 **Problem**: the battle needs to report what happens without knowing where the output goes.\
-**How we use it**: Battle is the subject. BattleListener has four methods: move used, damage dealt, Pokémon fainted, and battle ended.\ ConsoleBattleListener prints each one. Battle calls every listener it was given and never prints anything itself.\
+**How we use it**: Battle is the subject. BattleListener has six methods: battle started, turn started, move used, damage dealt, Pokémon fainted, and battle ended. In the game, two observers are registered on the same battle: `BattleWindow` updates the screen and `ConsoleBattleListener` logs each event to the terminal. Battle never prints or draws anything itself.\
 **Why it fits**: a Swing listener can be added later without changing Battle.
 
 ## OO principles
@@ -104,7 +118,8 @@ Damage rule: damage is basePower × effectiveness, rounded to the nearest whole 
   `FixedRandomSource` in tests.
 - Type effectiveness has no if/else or switch. `ChartType.effectivenessAgainst()`
   is a single map lookup, and each type answers for itself.
-- TODO (Akhil): `MoveSelectionStrategy` implementations
+- `MoveStrategy` has two implementations (`RandomMoveSelection`, `BestMatchupSelection`). `Difficulty` picks one by overriding a method in each enum constant, so there is no switch.
+- `BattleListener` has two implementations (`BattleWindow`, `ConsoleBattleListener`). `Battle` calls the same methods on both.
 
 ### Dependency injection
 All dependencies are passed in through constructors (constructor injection).
@@ -118,7 +133,7 @@ PokemonFactory pokemon = new PokemonFactory(new ResourceCsvSource("/data/pokemon
 `FixedRandomSource` and fake CSV data to get predictable results.
 
 ## Tests
-There are 45 test methods (54 test runs). Some highlights:
+There are 85 test runs. Some highlights:
 
 | Test | What it checks |
 |---|---|
