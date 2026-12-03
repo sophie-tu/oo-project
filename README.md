@@ -28,8 +28,6 @@ Requires Java 25. From the project folder:
 ```
 
 ## Test Coverage
-Method coverage of the core model code is 97% (100 of 103 methods). UI code
-(`pokemonbattle.ui`) and `Main` are excluded from the report, since UI coverage isn't graded.
 Generated with `./gradlew test jacocoTestReport`:
 
 ![Coverage report](docs/coverage.png)
