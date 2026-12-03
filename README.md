@@ -30,7 +30,7 @@ Requires Java 25. From the project folder:
 ## Test Coverage
 Generated with `./gradlew test jacocoTestReport`:
 
-![Coverage report](docs/coverage.png)
+![Coverage report](docs/Coverage.png)
 
 ## Architecture
 
