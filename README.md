@@ -2,7 +2,7 @@
 
 **Team members:** Sophie Tu and Akhil Meduri
 **Language:** Java 25 (Gradle)
-**UI:** Console for now, Java Swing planned
+**UI:** Java Swing
 
 ## Project description
 A simplified Pokemon battle game with 5 types (Fire, Water, Grass, Ice, Rock),
@@ -45,7 +45,7 @@ Generated with `./gradlew test jacocoTestReport`:
 | `pokemonbattle.pokemon` | Pokemon, its Builder, and the Pokemon factory (`Pokemon`, `PokemonFactory`) |
 | `pokemonbattle.battle` | Battle, move selection strategies, battle listeners |
 | `pokemonbattle.battle.game` | `GameSetup` (what the UI uses to create Pokémon, moves and the computer's strategy) and `Difficulty` |
-| `pokemonbattle.ui` | `GameWindow`, `BattleWindow`, `UiStyle` (Swing UI) |
+| `pokemonbattle.ui` | `GameWindow` (Swing UI: choose a Pokémon, 4 moves and a difficulty, then battle) |
 
 ## Design patterns
 
@@ -88,16 +88,16 @@ the other 9, and `MoveFactory.randomMoves(4)` picks the computer's moves.
 **Factory vs. Builder:** the Factory decides *which* object to create. The
 Builder handles *how* to assemble a complex object step by step.
 
-### 3. Strategy: `MoveSelectionStrategy`
-**Problem:** :the computer needs a way to pick its move each turn, and Battle shouldn’t be tied to one way of choosing.\
+### 3. Strategy: `MoveStrategy`
+**Problem:** the computer needs a way to pick its move each turn, and Battle shouldn't be tied to one way of choosing.\
 **How we use it**: MoveStrategy is an interface with one method, selectMove(attacker, defender). It has two implementations: RandomMoveSelection picks a random move from the attacker’s list, and BestMatchupSelection picks the move that deals the most damage to the defender. Battle only knows the interface, and a strategy is passed in through its constructor.\
 **Why it fits**: adding a new way to choose (for example a human prompt) means adding a class, not editing Battle.\
 Damage rule: damage is basePower × effectiveness, rounded to the nearest whole number (Move.damageAgainst). Both the battle and the best-matchup strategy use the same method.
 
 ### 4. Observer: `BattleListener` 
 **Problem**: the battle needs to report what happens without knowing where the output goes.\
-**How we use it**: Battle is the subject. BattleListener has six methods: battle started, turn started, move used, damage dealt, Pokémon fainted, and battle ended. In the game, two observers are registered on the same battle: `BattleWindow` updates the screen and `ConsoleBattleListener` logs each event to the terminal. Battle never prints or draws anything itself.\
-**Why it fits**: a Swing listener can be added later without changing Battle.
+**How we use it**: Battle is the subject. It keeps a list of `BattleListener`s and calls them for six events: battle started, turn started, move used, damage dealt, Pokémon fainted, and battle ended. Battle never prints or draws anything itself. In the game, `GameWindow` registers a listener that updates the HP labels and the battle log. `ConsoleBattleListener` is a second listener that prints the same events as text, and it's used in tests.\
+**Why it fits**: a new kind of output (for example a sound effect or a save file) can be added as another listener without changing Battle.
 
 ## OO principles
 
@@ -120,21 +120,25 @@ Damage rule: damage is basePower × effectiveness, rounded to the nearest whole 
 - Type effectiveness has no if/else or switch. `ChartType.effectivenessAgainst()`
   is a single map lookup, and each type answers for itself.
 - `MoveStrategy` has two implementations (`RandomMoveSelection`, `BestMatchupSelection`). `Difficulty` picks one by overriding a method in each enum constant, so there is no switch.
-- `BattleListener` has two implementations (`BattleWindow`, `ConsoleBattleListener`). `Battle` calls the same methods on both.
-
+- `BattleListener` has two implementations (the listener inside `GameWindow`, and `ConsoleBattleListener`). `Battle` calls the same methods on whichever listeners it was given.
 ### Dependency injection
 All dependencies are passed in through constructors (constructor injection).
 No class creates its own collaborators:
 ```java
+RandomSource random = new JavaRandomSource();
 TypeChart types = new TypeChart(new ResourceCsvSource("/data/type_chart.csv"));
-MoveFactory moves = new MoveFactory(new ResourceCsvSource("/data/moves.csv"), types, new JavaRandomSource());
-PokemonFactory pokemon = new PokemonFactory(new ResourceCsvSource("/data/pokemon.csv"), types, new JavaRandomSource());
+MoveFactory moves = new MoveFactory(new ResourceCsvSource("/data/moves.csv"), types, random);
+PokemonFactory pokemon = new PokemonFactory(new ResourceCsvSource("/data/pokemon.csv"), types, random);
+
+GameSetup setup = new GameSetup(pokemon, moves, random);
+new GameWindow(setup).show();
 ```
-`Main` (or a test) acts as the assembler. This is what lets the tests inject
-`FixedRandomSource` and fake CSV data to get predictable results.
+`Main` is the assembler: it creates every object and passes it into the next one.
+`Battle` gets its `MoveStrategy` the same way, through its constructor. Tests do the
+same wiring but pass in `FixedRandomSource` and fake CSV data to get predictable results.
 
 ## Tests
-There are 85 test runs. Some highlights:
+There are 74 test runs. Some highlights:
 
 | Test | What it checks |
 |---|---|
@@ -153,5 +157,11 @@ There are 85 test runs. Some highlights:
 | `MoveFactoryTest.randomMovesHasNoDuplicates` | The computer's 4 random moves are all different |
 |`MoveTest.superEffectiveMoveDoublesDamage`|Water Gun (40) vs. Fire = 80 damage|
 |`ConsoleBattleListenerTest.announcesDamageAndRemainingHp`| The listener reports "Typhlosion took 10 damage (68/78 HP left)."|
+| `BattleTest.theFasterPokemonGoesFirst` | Lycanroc (speed 82) attacks before Blastoise (speed 78) |
+| `BattleTest.theBattleEndsWhenAPokemonFaints` | The battle stops and listeners are told who fainted and who won |
+| `BattleTest.noTurnsHappenAfterTheBattleEnds` | No damage or events once the battle is over |
+| `MoveSelectionStrategyTest.bestMatchupPicksTheBestMove` | The Hard strategy picks the move that deals the most damage |
+| `GameSetupTest.opponentIsNeverThePlayersChoice` | The computer never gets the player's Pokémon |
+| `GameSetupTest.hardDifficultyUsesBestMatchupSelection` | `Difficulty.HARD` creates a `BestMatchupSelection` |
 
 
