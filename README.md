@@ -33,7 +33,7 @@ coverage is 92% and branch coverage is 86%. UI code (`pokemonbattle.ui`) and `Ma
 are excluded from the report, since UI coverage isn't graded.
 Generated with `./gradlew test jacocoTestReport`:
 
-![Coverage report](docs/coverage.png)
+![Coverage report](docs/Coverage.png)
 
 ## Architecture
 
